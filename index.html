@@ -3,317 +3,219 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>The Last War - Defcon 51 (Zero Hour)</title>
+    <title>The Last War - Defcon 51 (Defilade Style)</title>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; -webkit-user-select: none; }
-        body, html { width: 100%; height: 100%; overflow: hidden; background: #141812; touch-action: none; font-family: 'Segoe UI', system-ui, sans-serif; }
+        body, html { width: 100%; height: 100%; overflow: hidden; background: #121518; touch-action: none; font-family: 'Segoe UI', system-ui, sans-serif; }
         canvas#gameCanvas { display: block; width: 100vw; height: 100vh; }
 
-        /* واجهة Zero Hour العلوية */
-        .zh-top {
-            position: fixed; top: 8px; right: 10px; left: 10px;
-            display: flex; justify-content: space-between; align-items: center;
-            pointer-events: none; z-index: 10; gap: 6px; flex-wrap: wrap;
+        .top-label {
+            position: fixed; top: 10px; right: 10px;
+            background: rgba(15, 20, 24, 0.88);
+            border: 1px solid #475569;
+            color: #e2e8f0; padding: 6px 12px; font-size: 12px; font-weight: bold;
+            letter-spacing: 1px; z-index: 10; pointer-events: none;
         }
-        .zh-group { display: flex; gap: 5px; pointer-events: auto; align-items: center; }
-        .zh-panel {
-            background: linear-gradient(180deg, rgba(30, 38, 25, 0.94) 0%, rgba(15, 19, 13, 0.96) 100%);
-            border: 1px solid #6e854e;
-            box-shadow: 0 2px 8px rgba(0,0,0,0.7), inset 0 1px 0 rgba(180,220,120,0.2);
-            color: #d9edba; padding: 6px 10px; font-size: 12px; font-weight: bold;
-            clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
-        }
-        .btn {
-            cursor: pointer; color: #cbd5e1; border-color: #4b5c3b;
-        }
-        .btn.active { border-color: #facc15; color: #facc15; background: rgba(42, 54, 34, 0.98); }
-        .credits { color: #facc15; font-family: monospace; font-size: 13px; }
-        .power { color: #38bdf8; font-family: monospace; font-size: 13px; }
 
-        /* الخريطة المصغرة Minimap */
         #minimap {
             position: fixed; bottom: 12px; left: 12px;
             width: 118px; height: 118px;
-            border: 2px solid #6e854e; background: #1e261a;
-            box-shadow: 0 4px 14px rgba(0,0,0,0.75);
-            z-index: 10; border-radius: 4px;
+            border: 2px solid #475569; background: #0f172a;
+            box-shadow: 0 4px 14px rgba(0,0,0,0.8);
+            z-index: 10; border-radius: 3px;
         }
 
-        /* شريط الكاميرا والأوامر السفلي */
-        .zh-bottom-bar {
+        .cam-bar {
             position: fixed; bottom: 12px; right: 12px;
-            display: flex; gap: 6px; z-index: 10; align-items: center;
+            display: flex; gap: 6px; z-index: 10;
+        }
+        .cam-btn {
+            background: rgba(15, 20, 24, 0.92);
+            border: 1px solid #475569; color: #cbd5e1;
+            padding: 8px 12px; font-size: 14px; font-weight: bold;
         }
     </style>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 </head>
 <body>
-    <div class="zh-top">
-        <div class="zh-group">
-            <button class="zh-panel btn active" onclick="loadMap('defcon51', this)">Defcon 51</button>
-            <button class="zh-panel btn" onclick="loadMap('airbase', this)">قاعدة جوية</button>
-            <button class="zh-panel btn" onclick="loadMap('desert', this)">صحراء</button>
-            <button class="zh-panel btn" onclick="loadMap('trench', this)">خنادق</button>
-        </div>
-        <div class="zh-group">
-            <div class="zh-panel credits">$ 5,000</div>
-            <div class="zh-panel power">⚡ 100/100</div>
-        </div>
-    </div>
-
+    <div class="top-label">DEFCON 51 // DEFILADE</div>
     <canvas id="minimap" width="118" height="118"></canvas>
-
-    <div class="zh-bottom-bar">
-        <button class="zh-panel btn" onclick="rotateCam(-0.4)">⟲</button>
-        <button class="zh-panel btn" onclick="resetCam()">↺</button>
-        <button class="zh-panel btn" onclick="rotateCam(0.4)">⟳</button>
+    <div class="cam-bar">
+        <button class="cam-btn" onclick="rotateCam(-0.4)">⟲</button>
+        <button class="cam-btn" onclick="resetCam()">↺</button>
+        <button class="cam-btn" onclick="rotateCam(0.4)">⟳</button>
     </div>
 
     <script>
-        // 1. إعداد المحرك (Three.js) بجودة Zero Hour
+        // 1. إعداد المحرك وإضاءة Overcast باردة (Defilade Vibe)
         const scene = new THREE.Scene();
-        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 1, 1800);
+        scene.background = new THREE.Color(0x8a959c);
+        scene.fog = new THREE.FogExp2(0x8a959c, 0.0021);
+
+        const camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 1, 1800);
         const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
         renderer.setSize(window.innerWidth, window.innerHeight);
         renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
         renderer.shadowMap.enabled = true;
         renderer.shadowMap.type = THREE.PCFSoftShadowMap;
         renderer.toneMapping = THREE.ACESFilmicToneMapping;
-        renderer.toneMappingExposure = 1.08;
+        renderer.toneMappingExposure = 0.98;
         renderer.domElement.id = 'gameCanvas';
         document.body.appendChild(renderer.domElement);
 
-        // 2. الإضاءة الدافئة والظلال
-        const hemiLight = new THREE.HemisphereLight(0xfef3c7, 0x3b4228, 0.58);
-        scene.add(hemiLight);
+        // إضاءة باردة وغائمة
+        scene.add(new THREE.HemisphereLight(0xd1d8de, 0x2b2d26, 0.72));
+        const sun = new THREE.DirectionalLight(0xeef2f5, 0.95);
+        sun.position.set(160, 210, 120);
+        sun.castShadow = true;
+        sun.shadow.mapSize.width = 2048;
+        sun.shadow.mapSize.height = 2048;
+        const sd = 260;
+        sun.shadow.camera.left = -sd; sun.shadow.camera.right = sd;
+        sun.shadow.camera.top = sd; sun.shadow.camera.bottom = -sd;
+        scene.add(sun);
 
-        const sunLight = new THREE.DirectionalLight(0xffe8b0, 1.3);
-        sunLight.position.set(170, 230, 130);
-        sunLight.castShadow = true;
-        sunLight.shadow.mapSize.width = 2048;
-        sunLight.shadow.mapSize.height = 2048;
-        const sd = 240;
-        sunLight.shadow.camera.left = -sd; sunLight.shadow.camera.right = sd;
-        sunLight.shadow.camera.top = sd; sunLight.shadow.camera.bottom = -sd;
-        scene.add(sunLight);
-
-        let mapGroup = new THREE.Group();
-        scene.add(mapGroup);
-        let currentMapType = 'defcon51';
-
-        // 3. مولد الخامات (Textures)
-        function makeNoiseTex(base, c1, c2, repeat = 16) {
-            const c = document.createElement('canvas');
-            c.width = 512; c.height = 512;
+        // 2. مولد خامات الطين والخرسانة المتضررة
+        function makeMudTex() {
+            const c = document.createElement('canvas'); c.width = 512; c.height = 512;
             const ctx = c.getContext('2d');
-            ctx.fillStyle = base; ctx.fillRect(0, 0, 512, 512);
-            for (let i = 0; i < 20000; i++) {
-                ctx.fillStyle = Math.random() > 0.45 ? c1 : c2;
+            ctx.fillStyle = '#4a483f'; ctx.fillRect(0, 0, 512, 512);
+            for (let i = 0; i < 24000; i++) {
+                ctx.fillStyle = Math.random() > 0.5 ? 'rgba(42,39,32,0.4)' : 'rgba(98,94,78,0.28)';
                 ctx.fillRect(Math.random() * 512, Math.random() * 512, Math.random() * 3 + 1, Math.random() * 3 + 1);
             }
             const t = new THREE.CanvasTexture(c);
-            t.wrapS = t.wrapT = THREE.RepeatWrapping;
-            t.repeat.set(repeat, repeat);
+            t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(18, 18);
             return t;
         }
 
         function makeConcreteTex() {
-            const c = document.createElement('canvas');
-            c.width = 256; c.height = 256;
+            const c = document.createElement('canvas'); c.width = 256; c.height = 256;
             const ctx = c.getContext('2d');
-            ctx.fillStyle = '#7c7f77'; ctx.fillRect(0, 0, 256, 256);
-            ctx.strokeStyle = 'rgba(35,38,34,0.45)'; ctx.lineWidth = 3;
+            ctx.fillStyle = '#5f6366'; ctx.fillRect(0, 0, 256, 256);
+            ctx.strokeStyle = 'rgba(25,28,30,0.5)'; ctx.lineWidth = 3;
             ctx.strokeRect(0, 0, 256, 256); ctx.strokeRect(128, 0, 128, 256); ctx.strokeRect(0, 128, 256, 128);
             const t = new THREE.CanvasTexture(c);
             t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(6, 6);
             return t;
         }
 
-        function buildTerrain(tex, hillHeight = 16, riverCenter = false) {
-            const geo = new THREE.PlaneGeometry(800, 800, 72, 72);
-            const pos = geo.attributes.position;
-            for (let i = 0; i < pos.count; i++) {
-                const x = pos.getX(i), y = pos.getY(i);
-                let h = 0;
-                if (riverCenter) {
-                    // مجرى نهر عميق في منتصف الخريطة (Defcon 51)
-                    const riverDist = Math.abs(x);
-                    if (riverDist < 42) {
-                        h = -9 * (1 - riverDist / 42);
-                    } else {
-                        // زوايا القواعد مسطحة ومرتفعة قليلاً
-                        const inCorner = Math.abs(x) > 95 && Math.abs(y) > 95;
-                        const edge = Math.max(0, Math.min(1, (Math.hypot(x, y) - 180) / 140));
-                        h = inCorner ? 2.5 : (Math.sin(x * 0.025) * Math.cos(y * 0.025) * hillHeight * edge + 1.5);
-                    }
-                } else {
-                    const dist = Math.hypot(x, y);
-                    const flat = Math.max(0, Math.min(1, (dist - 110) / 140));
-                    h = (Math.sin(x * 0.02) * Math.cos(y * 0.02) + Math.sin(x * 0.045 + y * 0.03) * 0.5) * hillHeight * flat;
-                }
-                pos.setZ(i, h);
+        // 3. تضاريس Defcon 51 بطابع الجبهات والخنادق
+        const geo = new THREE.PlaneGeometry(800, 800, 76, 76);
+        const pos = geo.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+            const x = pos.getX(i), y = pos.getY(i);
+            const riverDist = Math.abs(x);
+            let h = 0;
+            if (riverDist < 42) {
+                h = -10 * (1 - riverDist / 42);
+            } else {
+                const inCorner = Math.abs(x) > 95 && Math.abs(y) > 95;
+                const edge = Math.max(0, Math.min(1, (Math.hypot(x, y) - 180) / 140));
+                h = inCorner ? 2.5 : (Math.sin(x * 0.025) * Math.cos(y * 0.025) * 14 * edge + 1.2);
             }
-            geo.computeVertexNormals();
-            const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95 }));
-            mesh.rotation.x = -Math.PI / 2;
-            mesh.receiveShadow = true;
-            mapGroup.add(mesh);
+            pos.setZ(i, h);
         }
+        geo.computeVertexNormals();
+        const ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: makeMudTex(), roughness: 0.98 }));
+        ground.rotation.x = -Math.PI / 2;
+        ground.receiveShadow = true;
+        scene.add(ground);
 
+        // 4. النهر الأوسط (مياه داكنة باردة)
+        const water = new THREE.Mesh(
+            new THREE.PlaneGeometry(88, 800, 2, 24),
+            new THREE.MeshStandardMaterial({ color: 0x263842, roughness: 0.25, metalness: 0.35, transparent: true, opacity: 0.92 })
+        );
+        water.rotation.x = -Math.PI / 2;
+        water.position.y = -2.2;
+        scene.add(water);
+
+        // 5. الكباري الـ 3 الخرسانية
         function createBridge(zPos) {
             const bridge = new THREE.Group();
-            const deck = new THREE.Mesh(
-                new THREE.BoxGeometry(105, 2.2, 26),
-                new THREE.MeshStandardMaterial({ color: 0x5c5f5a, roughness: 0.85 })
-            );
-            deck.position.y = 2.8; deck.castShadow = true; deck.receiveShadow = true;
-            bridge.add(deck);
-
-            const railMat = new THREE.MeshStandardMaterial({ color: 0x3a3d39 });
-            const r1 = new THREE.Mesh(new THREE.BoxGeometry(105, 2.4, 1.5), railMat);
-            r1.position.set(0, 4.8, 12.2); r1.castShadow = true; bridge.add(r1);
+            const deck = new THREE.Mesh(new THREE.BoxGeometry(108, 2.2, 26), new THREE.MeshStandardMaterial({ color: 0x4b4f52, roughness: 0.9 }));
+            deck.position.y = 2.8; deck.castShadow = true; deck.receiveShadow = true; bridge.add(deck);
+            const railMat = new THREE.MeshStandardMaterial({ color: 0x2e3133 });
+            const r1 = new THREE.Mesh(new THREE.BoxGeometry(108, 2.4, 1.5), railMat); r1.position.set(0, 4.8, 12.2); r1.castShadow = true; bridge.add(r1);
             const r2 = r1.clone(); r2.position.z = -12.2; bridge.add(r2);
-
-            const stripe = new THREE.Mesh(new THREE.BoxGeometry(96, 2.3, 1), new THREE.MeshBasicMaterial({ color: 0xeab308 }));
-            stripe.position.y = 2.85; bridge.add(stripe);
-
-            bridge.position.set(0, 0, zPos);
-            mapGroup.add(bridge);
+            bridge.position.set(0, 0, zPos); scene.add(bridge);
         }
+        createBridge(-135); createBridge(0); createBridge(135);
 
-        // 4. بناء الخرائط
-        function loadMap(type, btnEl) {
-            currentMapType = type;
-            if (btnEl) {
-                document.querySelectorAll('.zh-top .btn').forEach(b => b.classList.remove('active'));
-                btnEl.classList.add('active');
-            }
-            scene.remove(mapGroup);
-            mapGroup = new THREE.Group();
-            scene.add(mapGroup);
+        // 6. الطرق ومنصات التمركز الـ 4
+        const roadMat = new THREE.MeshStandardMaterial({ color: 0x2e3032, roughness: 0.95 });
+        const rTop = new THREE.Mesh(new THREE.BoxGeometry(330, 0.4, 22), roadMat); rTop.position.set(0, 2.3, -135); scene.add(rTop);
+        const rBot = rTop.clone(); rBot.position.z = 135; scene.add(rBot);
+        const rLeft = new THREE.Mesh(new THREE.BoxGeometry(22, 0.4, 330), roadMat); rLeft.position.set(-165, 2.3, 0); scene.add(rLeft);
+        const rRight = rLeft.clone(); rRight.position.x = 165; scene.add(rRight);
 
-            if (type === 'defcon51') {
-                scene.background = new THREE.Color(0xc2ccb8);
-                scene.fog = new THREE.FogExp2(0xc2ccb8, 0.0019);
-                sunLight.color.setHex(0xffe8b0);
-
-                buildTerrain(makeNoiseTex('#636443', 'rgba(130,120,76,0.28)', 'rgba(60,68,36,0.28)', 18), 18, true);
-
-                // النهر في المنتصف
-                const water = new THREE.Mesh(
-                    new THREE.PlaneGeometry(88, 800),
-                    new THREE.MeshStandardMaterial({ color: 0x2c5c6b, roughness: 0.25, metalness: 0.35 })
-                );
-                water.rotation.x = -Math.PI / 2;
-                water.position.y = -2.2;
-                mapGroup.add(water);
-
-                // 3 كباري استراتيجية للعبور
-                createBridge(-135);
-                createBridge(0);
-                createBridge(135);
-
-                // منصات القواعد (4 زوايا - نفس ستايل Defcon 51)
-                const baseMat = new THREE.MeshStandardMaterial({ map: makeConcreteTex(), roughness: 0.85 });
-                const corners = [[-165, -165], [165, -165], [-165, 165], [165, 165]];
-                corners.forEach(([cx, cz]) => {
-                    const pad = new THREE.Mesh(new THREE.BoxGeometry(95, 0.8, 95), baseMat);
-                    pad.position.set(cx, 2.7, cz); pad.receiveShadow = true;
-                    mapGroup.add(pad);
-                });
-
-                // طرق أسفلت بتربط القواعد بالكباري
-                const roadMat = new THREE.MeshStandardMaterial({ color: 0x3b3d3a, roughness: 0.92 });
-                const rTop = new THREE.Mesh(new THREE.BoxGeometry(330, 0.4, 22), roadMat);
-                rTop.position.set(0, 2.3, -135); mapGroup.add(rTop);
-                const rBot = rTop.clone(); rBot.position.z = 135; mapGroup.add(rBot);
-                const rLeft = new THREE.Mesh(new THREE.BoxGeometry(22, 0.4, 330), roadMat);
-                rLeft.position.set(-165, 2.3, 0); mapGroup.add(rLeft);
-                const rRight = rLeft.clone(); rRight.position.x = 165; mapGroup.add(rRight);
-
-                // أشجار على ضفاف النهر والأطراف
-                const tMat = new THREE.MeshStandardMaterial({ color: 0x3b2d1f });
-                const lMat = new THREE.MeshStandardMaterial({ color: 0x2d441b, roughness: 0.9 });
-                for (let i = 0; i < 160; i++) {
-                    const x = (Math.random() - 0.5) * 480, z = (Math.random() - 0.5) * 480;
-                    if (Math.abs(x) < 52 || (Math.abs(x) > 110 && Math.abs(z) > 110)) continue;
-                    const s = 0.8 + Math.random() * 1.0;
-                    const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.6*s, 0.9*s, 5*s, 6), tMat);
-                    tr.position.set(x, 3.5*s, z); tr.castShadow = true; mapGroup.add(tr);
-                    const lv = new THREE.Mesh(new THREE.ConeGeometry(4.5*s, 14*s, 7), lMat);
-                    lv.position.set(x, 11*s, z); lv.castShadow = true; mapGroup.add(lv);
-                }
-            }
-            else if (type === 'airbase') {
-                scene.background = new THREE.Color(0xb8c6ba);
-                scene.fog = new THREE.FogExp2(0xb8c6ba, 0.002);
-                buildTerrain(makeNoiseTex('#5c603e', 'rgba(120,115,75,0.28)', 'rgba(55,65,35,0.3)', 18), 18);
-                const tarmac = new THREE.Mesh(new THREE.BoxGeometry(150, 0.5, 95), new THREE.MeshStandardMaterial({ map: makeConcreteTex(), roughness: 0.85 }));
-                tarmac.position.set(0, 0.25, 0); tarmac.receiveShadow = true; mapGroup.add(tarmac);
-                const runway = new THREE.Mesh(new THREE.BoxGeometry(360, 0.55, 24), new THREE.MeshStandardMaterial({ color: 0x3b3e3c, roughness: 0.9 }));
-                runway.position.set(0, 0.28, -62); runway.receiveShadow = true; mapGroup.add(runway);
-            }
-            else if (type === 'desert') {
-                scene.background = new THREE.Color(0xdcc7a1);
-                scene.fog = new THREE.FogExp2(0xdcc7a1, 0.0022);
-                buildTerrain(makeNoiseTex('#bfa06a', 'rgba(235,210,160,0.28)', 'rgba(130,95,45,0.25)', 18), 22);
-                const road = new THREE.Mesh(new THREE.BoxGeometry(700, 0.4, 22), new THREE.MeshStandardMaterial({ color: 0x3a3a38, roughness: 0.92 }));
-                road.position.set(0, 0.2, 0); road.receiveShadow = true; mapGroup.add(road);
-            }
-            else if (type === 'trench') {
-                scene.background = new THREE.Color(0x8e9185);
-                scene.fog = new THREE.FogExp2(0x8e9185, 0.003);
-                buildTerrain(makeNoiseTex('#4a4536', 'rgba(30,26,18,0.4)', 'rgba(95,88,65,0.3)', 20), 16);
-            }
-            drawMinimap();
-        }
-
-        // 5. رسم الخريطة المصغرة (Minimap)
-        const miniCanvas = document.getElementById('minimap');
-        const miniCtx = miniCanvas.getContext('2d');
-        function drawMinimap() {
-            const w = miniCanvas.width, h = miniCanvas.height;
-            miniCtx.fillStyle = currentMapType === 'desert' ? '#bfa06a' : (currentMapType === 'trench' ? '#4a4536' : '#525838');
-            miniCtx.fillRect(0, 0, w, h);
-
-            if (currentMapType === 'defcon51') {
-                // النهر
-                miniCtx.fillStyle = '#2c5c6b';
-                miniCtx.fillRect(w / 2 - 7, 0, 14, h);
-                // الكباري
-                miniCtx.fillStyle = '#a3a39e';
-                miniCtx.fillRect(w / 2 - 10, 26, 20, 5);
-                miniCtx.fillRect(w / 2 - 10, h / 2 - 2.5, 20, 5);
-                miniCtx.fillRect(w / 2 - 10, h - 31, 20, 5);
-                // القواعد
-                miniCtx.fillStyle = '#22c55e';
-                miniCtx.fillRect(10, h - 22, 12, 12);
-                miniCtx.fillStyle = '#ef4444';
-                miniCtx.fillRect(w - 22, 10, 12, 12);
-            }
-
-            // مربع موقع الكاميرا
-            const cx = (targetX / 500 + 0.5) * w;
-            const cz = (targetZ / 500 + 0.5) * h;
-            const box = Math.max(14, (camDist / 360) * w * 0.45);
-            miniCtx.strokeStyle = '#facc15';
-            miniCtx.lineWidth = 1.5;
-            miniCtx.strokeRect(cx - box / 2, cz - box / 2, box, box);
-        }
-
-        // النقر على الخريطة المصغرة للقفز لأي مكان
-        miniCanvas.addEventListener('touchstart', e => {
-            const rect = miniCanvas.getBoundingClientRect();
-            const tx = (e.touches[0].clientX - rect.left) / rect.width;
-            const ty = (e.touches[0].clientY - rect.top) / rect.height;
-            targetX = (tx - 0.5) * 500;
-            targetZ = (ty - 0.5) * 500;
-            updateCamera();
+        const baseMat = new THREE.MeshStandardMaterial({ map: makeConcreteTex(), roughness: 0.9 });
+        [[-165, -165], [165, -165], [-165, 165], [165, 165]].forEach(([cx, cz]) => {
+            const pad = new THREE.Mesh(new THREE.BoxGeometry(95, 0.8, 95), baseMat);
+            pad.position.set(cx, 2.7, cz); pad.receiveShadow = true; scene.add(pad);
         });
 
-        // 6. الكاميرا والتحكم باللمس
-        let targetX = 0, targetZ = 0, camDist = 200, camAngle = 0;
-        let lastTouches = [], lastDist = 0;
+        // 7. خطوط الخنادق والسواتر (Defilade Trench Lines) على الضفتين
+        const sandMat = new THREE.MeshStandardMaterial({ color: 0x6e6550, roughness: 0.95 });
+        const trenchDarkMat = new THREE.MeshStandardMaterial({ color: 0x24221b, roughness: 1 });
+        for (const side of [-1, 1]) {
+            const tx = side * 66;
+            for (let z = -220; z <= 220; z += 36) {
+                if (Math.abs(z) < 22 || Math.abs(Math.abs(z) - 135) < 22) continue;
+                const pit = new THREE.Mesh(new THREE.BoxGeometry(10, 0.6, 26), trenchDarkMat);
+                pit.position.set(tx, 1.5, z); pit.receiveShadow = true; scene.add(pit);
+                const wall = new THREE.Mesh(new THREE.BoxGeometry(4.5, 3.2, 26), sandMat);
+                wall.position.set(tx - side * 5.5, 2.6, z);
+                wall.castShadow = true; wall.receiveShadow = true; scene.add(wall);
+            }
+        }
+
+        // 8. حفر قذائف مدفعية متفرقة (Shell Craters)
+        const craterMat = new THREE.MeshStandardMaterial({ color: 0x29261f, roughness: 1 });
+        for (let i = 0; i < 45; i++) {
+            const x = (Math.random() - 0.5) * 420, z = (Math.random() - 0.5) * 420;
+            if (Math.abs(x) < 48 || (Math.abs(x) > 115 && Math.abs(z) > 115)) continue;
+            const r = 4 + Math.random() * 6;
+            const cr = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 0.45, 1.1, 10), craterMat);
+            cr.position.set(x, 1.4, z); cr.receiveShadow = true; scene.add(cr);
+        }
+
+        // 9. أشجار داكنة متفرقة على الأطراف
+        const tMat = new THREE.MeshStandardMaterial({ color: 0x2b241d });
+        const lMat = new THREE.MeshStandardMaterial({ color: 0x2b3626, roughness: 0.95 });
+        for (let i = 0; i < 110; i++) {
+            const x = (Math.random() - 0.5) * 500, z = (Math.random() - 0.5) * 500;
+            if (Math.abs(x) < 82 || (Math.abs(x) > 110 && Math.abs(z) > 110)) continue;
+            const s = 0.8 + Math.random() * 0.9;
+            const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.6*s, 0.9*s, 5*s, 6), tMat);
+            tr.position.set(x, 3.5*s, z); tr.castShadow = true; scene.add(tr);
+            const lv = new THREE.Mesh(new THREE.ConeGeometry(4.2*s, 13*s, 7), lMat);
+            lv.position.set(x, 10.5*s, z); lv.castShadow = true; scene.add(lv);
+        }
+
+        // 10. الخريطة المصغرة (Minimap) والكاميرا
+        let targetX = 0, targetZ = 0, camDist = 230, camAngle = 0;
+        const miniCanvas = document.getElementById('minimap');
+        const miniCtx = miniCanvas.getContext('2d');
+
+        function drawMinimap() {
+            const w = miniCanvas.width, h = miniCanvas.height;
+            miniCtx.fillStyle = '#3f3e36'; miniCtx.fillRect(0, 0, w, h);
+            miniCtx.fillStyle = '#263842'; miniCtx.fillRect(w / 2 - 7, 0, 14, h);
+            miniCtx.fillStyle = '#6c7073';
+            miniCtx.fillRect(w / 2 - 10, 26, 20, 5);
+            miniCtx.fillRect(w / 2 - 10, h / 2 - 2.5, 20, 5);
+            miniCtx.fillRect(w / 2 - 10, h - 31, 20, 5);
+            miniCtx.fillStyle = '#5f6366';
+            miniCtx.fillRect(10, 10, 14, 14); miniCtx.fillRect(w - 24, 10, 14, 14);
+            miniCtx.fillRect(10, h - 24, 14, 14); miniCtx.fillRect(w - 24, h - 24, 14, 14);
+
+            const cx = (targetX / 500 + 0.5) * w, cz = (targetZ / 500 + 0.5) * h;
+            const box = Math.max(14, (camDist / 380) * w * 0.45);
+            miniCtx.strokeStyle = '#38bdf8'; miniCtx.lineWidth = 1.5;
+            miniCtx.strokeRect(cx - box / 2, cz - box / 2, box, box);
+        }
 
         function updateCamera() {
             const ox = Math.sin(camAngle) * camDist * 0.85;
@@ -322,19 +224,22 @@
             camera.lookAt(targetX, 0, targetZ);
             drawMinimap();
         }
-        function rotateCam(delta) { camAngle += delta; updateCamera(); }
-        function resetCam() { targetX = 0; targetZ = 0; camDist = 200; camAngle = 0; updateCamera(); }
-
-        loadMap('defcon51');
+        function rotateCam(d) { camAngle += d; updateCamera(); }
+        function resetCam() { targetX = 0; targetZ = 0; camDist = 230; camAngle = 0; updateCamera(); }
         updateCamera();
 
-        renderer.domElement.addEventListener('touchstart', e => {
-            lastTouches = Array.from(e.touches);
-            if (e.touches.length === 2) {
-                lastDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
-            }
+        miniCanvas.addEventListener('touchstart', e => {
+            const rect = miniCanvas.getBoundingClientRect();
+            targetX = ((e.touches[0].clientX - rect.left) / rect.width - 0.5) * 500;
+            targetZ = ((e.touches[0].clientY - rect.top) / rect.height - 0.5) * 500;
+            updateCamera();
         });
 
+        let lastTouches = [], lastDist = 0;
+        renderer.domElement.addEventListener('touchstart', e => {
+            lastTouches = Array.from(e.touches);
+            if (e.touches.length === 2) lastDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+        });
         renderer.domElement.addEventListener('touchmove', e => {
             e.preventDefault();
             if (e.touches.length === 1 && lastTouches.length === 1) {
@@ -345,10 +250,7 @@
                 updateCamera();
             } else if (e.touches.length === 2) {
                 const dist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
-                if (lastDist > 0) {
-                    camDist = Math.max(55, Math.min(360, camDist * (lastDist / dist)));
-                    updateCamera();
-                }
+                if (lastDist > 0) { camDist = Math.max(55, Math.min(380, camDist * (lastDist / dist))); updateCamera(); }
                 lastDist = dist;
             }
             lastTouches = Array.from(e.touches);
@@ -360,8 +262,11 @@
             renderer.setSize(window.innerWidth, window.innerHeight);
         });
 
+        let t = 0;
         function animate() {
             requestAnimationFrame(animate);
+            t += 0.025;
+            water.position.y = -2.2 + Math.sin(t) * 0.18;
             renderer.render(scene, camera);
         }
         animate();
