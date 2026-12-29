@@ -18,7 +18,7 @@
         .biome-btns { display: flex; gap: 6px; pointer-events: auto; }
         .btn {
             background: rgba(18, 24, 30, 0.85); color: #e2e8f0;
-            border: 1px solid #475569; padding: 8px 12px; border-radius: 6px;
+            border: 1px solid #475569; padding: 8px 14px; border-radius: 6px;
             font-size: 13px; font-weight: bold; backdrop-filter: blur(4px);
         }
         .btn.active { border-color: #f59e0b; color: #fbbf24; background: rgba(30, 41, 59, 0.95); }
@@ -30,7 +30,7 @@
         /* الخريطة المصغرة Minimap */
         #minimap {
             position: fixed; bottom: 14px; left: 14px;
-            width: 130px; height: 130px;
+            width: 135px; height: 135px;
             border: 2px solid #475569; border-radius: 6px;
             background: #0f172a; box-shadow: 0 4px 15px rgba(0,0,0,0.6);
             z-index: 10; touch-action: none;
@@ -40,15 +40,13 @@
 <body>
     <div class="hud-top">
         <div class="biome-btns">
-            <button class="btn active" onclick="switchMap('desert', this)">صحراء</button>
-            <button class="btn" onclick="switchMap('urban', this)">مدينة</button>
-            <button class="btn" onclick="switchMap('trench', this)">خنادق</button>
+            <button class="btn active" onclick="switchMap('airbase', this)">قاعدة جوية</button>
         </div>
-        <div class="info-pill" id="zoomInfo">Zoom: 100%</div>
+        <div class="info-pill" id="zoomInfo">Zoom: 60%</div>
     </div>
 
     <canvas id="game"></canvas>
-    <canvas id="minimap" width="130" height="130"></canvas>
+    <canvas id="minimap" width="135" height="135"></canvas>
 
     <script src="maps.js"></script>
     <script>
@@ -65,15 +63,15 @@
         window.addEventListener('resize', resize);
         resize();
 
-        // تهيئة الخريطة
-        MapEngine.init('desert');
+        // تهيئة خريطة القاعدة الجوية
+        MapEngine.init('airbase');
 
-        // حالة الكاميرا
+        // حالة الكاميرا (متمركزة على القاعدة والمدرج)
         const cam = {
-            x: MapEngine.size / 2,
-            y: MapEngine.size / 2,
-            zoom: 0.9,
-            minZoom: 0.35,
+            x: 1200,
+            y: 1250,
+            zoom: 0.6,
+            minZoom: 0.3,
             maxZoom: 2.2
         };
 
